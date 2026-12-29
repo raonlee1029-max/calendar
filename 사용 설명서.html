@@ -1,0 +1,407 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>달력 사용 설명서</title>
+  <style>
+    /* 달력과 같은 색 (라이트: 아이보리, 다크: 어두운 회색) */
+    :root {
+      --bg: #e9e6dc;
+      --surface: #f8f5ec;
+      --surface-muted: #eeeae0;
+      --border: #dedacd;
+      --text: #1f2937;
+      --text-muted: #6b7280;
+      --accent: #4f46e5;
+      --sun: #dc2626;
+      --warn-soft: #fdecec;
+      --tip-soft: color-mix(in srgb, #4f46e5 10%, transparent);
+      color-scheme: light;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root:not([data-theme="light"]) {
+        --bg: #111318; --surface: #1a1d24; --surface-muted: #15171d; --border: #2a2e37;
+        --text: #e5e7eb; --text-muted: #9ca3af; --accent: #818cf8; --sun: #f87171;
+        --warn-soft: rgba(248, 113, 113, 0.12); --tip-soft: rgba(129, 140, 248, 0.12);
+        color-scheme: dark;
+      }
+    }
+    :root[data-theme="dark"] {
+      --bg: #111318; --surface: #1a1d24; --surface-muted: #15171d; --border: #2a2e37;
+      --text: #e5e7eb; --text-muted: #9ca3af; --accent: #818cf8; --sun: #f87171;
+      --warn-soft: rgba(248, 113, 113, 0.12); --tip-soft: rgba(129, 140, 248, 0.12);
+      color-scheme: dark;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", "맑은 고딕", system-ui, sans-serif;
+      line-height: 1.7;
+      word-break: keep-all;
+      overflow-wrap: anywhere;
+    }
+    .page { max-width: 760px; margin: 0 auto; padding: 32px 16px 64px; }
+    h1 { margin: 0 0 4px; font-size: 1.7rem; }
+    .lead { margin: 0 0 24px; color: var(--text-muted); }
+    h2 { margin: 0 0 12px; font-size: 1.2rem; }
+    h3 { margin: 20px 0 6px; font-size: 1rem; }
+    p { margin: 6px 0; }
+    ul, ol { margin: 6px 0; padding-left: 1.3em; }
+    li { margin: 3px 0; }
+    a { color: var(--accent); }
+
+    section {
+      margin-top: 16px;
+      padding: 20px;
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      background: var(--surface);
+    }
+    section > h2:first-child { scroll-margin-top: 16px; }
+
+    /* 목차 */
+    .toc ol { columns: 2; column-gap: 24px; padding-left: 1.4em; }
+    @media (max-width: 520px) { .toc ol { columns: 1; } }
+
+    /* 버튼 이름, 키 */
+    .btn {
+      display: inline-block;
+      padding: 0 8px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: var(--surface-muted);
+      font-size: 0.9em;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+    kbd {
+      display: inline-block;
+      min-width: 24px;
+      padding: 0 6px;
+      border: 1px solid var(--border);
+      border-bottom-width: 2px;
+      border-radius: 6px;
+      background: var(--surface-muted);
+      font-family: inherit;
+      font-size: 0.85em;
+      text-align: center;
+    }
+
+    /* 복사 버튼 그림 (달력의 복사 버튼과 같은 모양) */
+    .copy-icon {
+      width: 13px; height: 13px; vertical-align: -2px;
+      fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round;
+    }
+
+    /* 알아 두기 / 주의 상자 */
+    .tip, .warn {
+      margin: 12px 0 4px;
+      padding: 10px 14px;
+      border-radius: 12px;
+      font-size: 0.93rem;
+    }
+    .tip { background: var(--tip-soft); }
+    .warn { background: var(--warn-soft); }
+    .tip b:first-child, .warn b:first-child { margin-right: 4px; }
+    .warn b:first-child { color: var(--sun); }
+
+    /* 표 */
+    table { width: 100%; border-collapse: collapse; margin: 8px 0; font-size: 0.93rem; }
+    th, td { padding: 7px 8px; border-bottom: 1px solid var(--border); text-align: left; vertical-align: top; }
+    th { color: var(--text-muted); font-weight: 600; font-size: 0.85rem; }
+    /* 표 첫 칸(짧은 이름)은 '정기고/사'처럼 끊기지 않게 한 줄로 */
+    td:first-child { white-space: nowrap; }
+
+    /* 일정 모양 예시 */
+    .shape { display: inline-block; vertical-align: middle; margin-right: 6px; }
+    .shape.bar { width: 18px; height: 7px; border-radius: 3px; }
+    .shape.dot { width: 10px; height: 10px; border-radius: 50%; }
+    .shape.ring { width: 10px; height: 10px; border-radius: 50%; border: 2px solid #868e96; }
+    .shape.pill { width: 44px; height: 18px; border-radius: 999px; background: #fab005; color: #1f2937; font-size: 0.7rem; font-weight: 700; line-height: 18px; padding-left: 6px; box-sizing: border-box; }
+    .shape.num {
+      width: 18px; height: 18px; border-radius: 50%; background: #fab005; color: #1f2937;
+      font-size: 0.7rem; font-weight: 700; line-height: 18px; text-align: center;
+    }
+
+    /* 순서 있는 단계 */
+    .steps { counter-reset: step; list-style: none; padding-left: 0; }
+    .steps > li { counter-increment: step; position: relative; padding-left: 34px; margin: 8px 0; }
+    .steps > li::before {
+      content: counter(step);
+      position: absolute; left: 0; top: 2px;
+      width: 24px; height: 24px; border-radius: 50%;
+      background: var(--accent); color: var(--surface);
+      font-size: 0.8rem; font-weight: 700; line-height: 24px; text-align: center;
+    }
+
+    .muted { color: var(--text-muted); font-size: 0.9rem; }
+    .top-link { display: inline-block; margin-top: 10px; font-size: 0.85rem; }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <h1>달력 사용 설명서</h1>
+    <p class="lead">고등학생을 위한 월간 달력이에요. 시험, 수행평가, 학교 행사를 한곳에서 관리할 수 있어요.</p>
+
+    <section class="toc" id="top" aria-labelledby="tocTitle">
+      <h2 id="tocTitle">목차</h2>
+      <ol>
+        <li><a href="#start">처음 시작하기</a></li>
+        <li><a href="#screen">화면 둘러보기</a></li>
+        <li><a href="#add">일정 추가하기</a></li>
+        <li><a href="#types">일정 종류와 모양</a></li>
+        <li><a href="#range">여러 날 일정 (기간)</a></li>
+        <li><a href="#exam">정기고사 시험 시간표</a></li>
+        <li><a href="#day">하루 일정 창에서 할 수 있는 일</a></li>
+        <li><a href="#dday">D-day</a></li>
+        <li><a href="#search">검색</a></li>
+        <li><a href="#subjects">과목 관리</a></li>
+        <li><a href="#timetable">시간표</a></li>
+        <li><a href="#keys">키보드 단축키</a></li>
+        <li><a href="#backup">백업과 다른 기기로 옮기기</a></li>
+        <li><a href="#caution">꼭 알아 둘 점</a></li>
+      </ol>
+    </section>
+
+    <!-- 1 -->
+    <section aria-labelledby="start">
+      <h2 id="start">1. 처음 시작하기</h2>
+      <p>달력 폴더의 <b>index.html</b>을 더블클릭하면 브라우저에서 열려요. 인터넷이나 설치는 필요 없어요.</p>
+      <p>처음에는 과목이 비어 있어요. 아래 순서대로 준비하면 편해요.</p>
+      <ol class="steps">
+        <li>범례의 <span class="btn">+ 과목 추가</span>로 듣는 과목을 등록해요. 과목마다 색을 골라요. <a href="#subjects">(과목 관리)</a></li>
+        <li>달력 아래 시간표의 <span class="btn">시간표 등록</span>을 눌러 시간표를 채워요. <a href="#timetable">(시간표)</a></li>
+        <li>날짜를 눌러 일정을 추가해요. <a href="#add">(일정 추가하기)</a></li>
+      </ol>
+    </section>
+
+    <!-- 2 -->
+    <section aria-labelledby="screen">
+      <h2 id="screen">2. 화면 둘러보기</h2>
+      <table>
+        <tr><th>위치</th><th>하는 일</th></tr>
+        <tr><td>맨 위 줄</td><td>
+          <span class="btn">‹</span> <span class="btn">›</span> 이전 달·다음 달 /
+          연도·월 숫자를 직접 고쳐서 이동 /
+          가운데에 오늘 날짜와 현재 시각 /
+          <span class="btn">오늘</span> 이번 달로 돌아오기 /
+          돋보기 = 검색 / 달·해 = 라이트·다크 모드
+        </td></tr>
+        <tr><td>달력</td><td>토요일은 파랑, 일요일·공휴일은 빨강이에요. 지난 날짜는 회색이에요. 공휴일 이름은 날짜 숫자 옆에 작게 나와요.</td></tr>
+        <tr><td>시간표</td><td>달력 아래에 항상 보여요. 오늘 요일 열이 강조돼요.</td></tr>
+        <tr><td>D-day</td><td>D-day로 정한 일정까지 남은 날을 보여 줘요.</td></tr>
+        <tr><td>범례</td><td>일정 종류의 모양과 과목 색을 보여 주고, 과목을 관리해요.</td></tr>
+        <tr><td>백업</td><td>데이터를 코드나 파일로 저장하고 다른 기기로 옮겨요.</td></tr>
+        <tr><td>사용 설명서</td><td>백업 칸 밑의 칸이에요. 누르면 이 설명서가 새 탭으로 열려요. (단축키 안내 창에서도 열 수 있어요.)</td></tr>
+      </table>
+      <p class="muted">컴퓨터에서는 D-day·범례·백업·사용 설명서가 왼쪽에, 휴대폰에서는 위에서 아래로 차례대로 나와요.</p>
+      <div class="tip"><b>알아 두기</b>시계에 마우스를 올리면(휴대폰은 누르면) 커지면서 초까지 보여요.</div>
+    </section>
+
+    <!-- 3 -->
+    <section aria-labelledby="add">
+      <h2 id="add">3. 일정 추가하기</h2>
+      <ol class="steps">
+        <li>달력에서 날짜를 눌러요. 그날의 <b>하루 일정 창</b>이 열려요.</li>
+        <li><span class="btn">+ 일정 추가</span>를 눌러요.</li>
+        <li>종류를 고르고, 과목·교시·이름을 적어요. <b>이름은 비워 둬도 돼요.</b> 비워 두면 달력에는 과목 이름(수행평가)이나 종류 이름(예: 기타)이 대신 보여요. 정기고사는 이름을 직접 쓰지 않고 <b>1회고사 / 2회고사</b> 중에서 골라요. <b>메모</b> 칸에는 시험 범위나 준비물처럼 긴 내용을 여러 줄로 적을 수 있어요(1000자까지).</li>
+        <li><span class="btn">저장</span>을 눌러요.</li>
+      </ol>
+      <div class="tip"><b>알아 두기</b>수행평가는 시간표를 보고 칸을 자동으로 채워 줘요. 교시를 고르면 그 시간의 과목이, 과목을 고르면 그날 그 과목이 있는 교시가 저절로 골라져요. (그날 같은 과목이 두 번 이상 있으면 교시는 직접 골라요.)</div>
+      <p>메모가 있는 일정은 달력에서 오른쪽 끝에 작은 연필 표시가 붙어요.</p>
+      <p class="muted">추가 창 바깥을 누르면 창이 닫혀요. 적던 내용이 있으면 정말 닫을지 한 번 물어봐요.</p>
+    </section>
+
+    <!-- 4 -->
+    <section aria-labelledby="types">
+      <h2 id="types">4. 일정 종류와 모양</h2>
+      <table>
+        <tr><th>종류</th><th>모양</th><th>설명</th></tr>
+        <tr><td>정기고사</td><td><span class="shape bar" style="background:#1e3a8a"></span>남색 띠</td><td>중간·기말고사처럼 여러 날에 걸친 시험이에요. <b>기간</b>을 켰을 때만 고를 수 있고, 이름은 1회고사·2회고사 중에서 골라요. 시험 시간표를 적으면 두꺼운 남색 막대 위에 과목 막대가 얹혀요.</td></tr>
+        <tr><td>모의고사</td><td><span class="shape bar" style="background:#0b7285"></span>청록 막대</td><td>하루짜리 시험이에요. 과목 없이 이름만 적어요(비워 둬도 돼요).</td></tr>
+        <tr><td>학교 행사</td><td><span class="shape bar" style="background:#64748b"></span>회색 막대</td><td>체육대회, 수학여행 등.</td></tr>
+        <tr><td>수행평가</td><td><span class="shape pill">2</span>끝이 둥근 과목 색 막대</td><td>막대 왼쪽 끝의 숫자가 교시예요. 하루짜리도 여러 날짜도 같은 모양이에요. 달력에서는 공간을 아끼려고 과목 이름 없이 일정 이름만 적고, 과목은 색으로 구분해요.</td></tr>
+        <tr><td>기타</td><td><span class="shape ring"></span>빈 동그라미</td><td>그 밖의 일정.</td></tr>
+      </table>
+      <p>한 칸에는 일정이 3줄까지 보여요. 더 많으면 <b>+N개</b>로 줄여 보여 주고, 날짜를 누르면 모두 볼 수 있어요.</p>
+    </section>
+
+    <!-- 5 -->
+    <section aria-labelledby="range">
+      <h2 id="range">5. 여러 날 일정 (기간)</h2>
+      <p>시험 기간, 수학여행처럼 여러 날에 걸친 일정은 달력에 이어진 띠로 그려져요. 만드는 방법은 두 가지예요.</p>
+      <h3>방법 1. 달력에서 끌기 (가장 빠름)</h3>
+      <ul>
+        <li><b>컴퓨터</b>: 시작 날짜를 누른 채 끝 날짜까지 끌었다가 놓아요.</li>
+        <li><b>휴대폰</b>: 시작 날짜를 <b>잠깐 길게 누른 뒤</b> 끌어요. (바로 움직이면 화면이 스크롤돼요.)</li>
+        <li>놓으면 날짜가 채워진 추가 창이 열려요. 처음 종류는 정기고사예요.</li>
+        <li>제자리로 돌아오거나 <kbd>Esc</kbd>를 누르면 취소돼요.</li>
+      </ul>
+      <h3>방법 2. 추가 창에서</h3>
+      <p>추가 창의 <b>기간</b>을 켜고 종료일을 골라요.</p>
+      <div class="tip"><b>알아 두기</b>수행평가를 기간으로 만들면 교시를 따로 적지 않아도 돼요. 날마다 시간표에서 그 과목 교시를 찾아, 하루 수행평가처럼 그날 칸 왼쪽에 숫자로 보여 주고, 그 옆에 일정 이름을 적어요. (수업이 있는 날마다 이름이 나와요.)</div>
+      <p>수행평가는 하루짜리든 기간이든 <b>진한 과목 색</b>의 <b>끝이 둥근 막대</b>예요. 정기고사의 과목 막대는 각지고 <b>두꺼운 남색 막대 위에</b> 얹혀 있어서, 과목 색이 같아도 구분돼요.</p>
+      <p class="muted">기간 일정을 고치거나 지우면 기간 전체에 적용돼요.</p>
+    </section>
+
+    <!-- 6 -->
+    <section aria-labelledby="exam">
+      <h2 id="exam">6. 정기고사 시험 시간표</h2>
+      <p>정기고사를 만들면 추가 창에 <b>시험 시간표</b> 칸이 나와요. 시험 기간의 평일마다 1~3교시 과목을 골라요.</p>
+      <ul>
+        <li>시험 시간표를 적으면 정기고사 기간이 <b>두꺼운 남색 막대</b>로 보이고, 시험 과목은 그 위에 과목 색 막대로 얹혀요. 1교시는 첫째 줄, 2교시는 둘째 줄, 3교시는 셋째 줄이에요.</li>
+        <li>남색 막대의 두께는 그 정기고사에서 <b>가장 늦은 시험 교시</b>만큼이에요. 예를 들어 시험이 모두 2교시 안에 끝나면 두 줄 두께예요.</li>
+        <li>달력의 정기고사 막대에는 이름(1회고사·2회고사)을 적지 않아요. 이름은 날짜를 눌러 여는 하루 일정 창, D-day 목록, 검색에서 볼 수 있어요.</li>
+        <li>아직 시간표가 나오지 않았으면 비워 두고 저장한 뒤 나중에 적어도 돼요.</li>
+        <li>하루 일정 창에는 "1교시 문학"처럼 그날 시험이 적혀요.</li>
+      </ul>
+    </section>
+
+    <!-- 7 -->
+    <section aria-labelledby="day">
+      <h2 id="day">7. 하루 일정 창에서 할 수 있는 일</h2>
+      <p>날짜를 누르면 열리는 창이에요. 일정마다 버튼이 있어요.</p>
+      <table>
+        <tr><th>버튼</th><th>하는 일</th></tr>
+        <tr><td><span class="btn">D-day</span></td><td>D-day 목록에 넣거나 빼요.</td></tr>
+        <tr><td><span class="btn" aria-label="복사"><svg class="copy-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M15 9V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h3"/></svg></span> 복사</td><td>일정을 복사해요(누르면 잠깐 ✓로 바뀌어요). 다른 날의 창에서 <span class="btn">붙여넣기</span>(또는 <kbd>Ctrl</kbd>+<kbd>V</kbd>)로 같은 일정을 만들어요. 여러 날에 몇 번이든 붙일 수 있어요.</td></tr>
+        <tr><td><span class="btn" aria-label="수정"><svg class="copy-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L18.5 9.5a2.12 2.12 0 0 0-3-3L5 17v3z"/><path d="M13.5 8.5l3 3"/></svg></span> 수정</td><td>일정을 고쳐요.</td></tr>
+        <tr><td><span class="btn" aria-label="삭제" style="color:var(--sun)"><svg class="copy-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></span> 삭제</td><td>바로 지워요. 화면 아래에 뜨는 <b>되돌리기</b>를 5초 안에 누르면 그대로 살아나요.</td></tr>
+        <tr><td>⋮⋮ 손잡이</td><td>위아래로 끌어서 그날 일정의 순서를 바꿔요. 달력 칸에도 그 순서로 보여요.</td></tr>
+      </table>
+      <ul>
+        <li>창 양옆의 <span class="btn">‹</span> <span class="btn">›</span> 또는 <kbd>←</kbd> <kbd>→</kbd>로 전날·다음날로 넘어가요.</li>
+        <li>메모가 길면 3줄까지만 보이고 <b>더 보기</b>로 펼칠 수 있어요.</li>
+      </ul>
+      <p class="muted">복사한 일정은 새로고침하면 사라져요. 붙일 때 그날 시간표에 그 과목이 한 번만 있으면 교시도 맞춰 줘요.</p>
+    </section>
+
+    <!-- 8 -->
+    <section aria-labelledby="dday">
+      <h2 id="dday">8. D-day</h2>
+      <ul>
+        <li>하루 일정 창에서 <span class="btn">D-day</span>를 누르면 목록에 들어가요.</li>
+        <li>표시는 <b>D-5</b>, <b>D-DAY</b>, <b>D+3</b>처럼 나와요. 일주일 전(D-7)부터 빨간색이고, 지난 일정은 회색으로 맨 아래에 남아요.</li>
+        <li>기간 일정은 진행 중일 때 <b>진행 중</b>으로 보여요.</li>
+        <li>순서는 정해져 있어요: <b>고정한 일정 → 다가오는 순서 → 지난 일정</b>.</li>
+        <li>압정 버튼을 누르면 맨 위에 고정돼요. × 를 누르면 목록에서 빠져요. (일정은 지워지지 않아요.)</li>
+        <li>목록의 일정을 누르면 그 날짜로 이동하고 칸이 반짝여요.</li>
+      </ul>
+    </section>
+
+    <!-- 9 -->
+    <section aria-labelledby="search">
+      <h2 id="search">9. 검색</h2>
+      <p>맨 위의 돋보기(또는 <kbd>F</kbd> 키)를 누르면 검색 창이 열려요.</p>
+      <ul>
+        <li><b>검색어</b>: 일정 이름과 메모에서 찾아요. 띄어쓰기와 대소문자는 신경 쓰지 않아도 돼요. ("수행 평가"로 "수행평가"도 찾아요.)</li>
+        <li><b>과목 버튼</b>: 누르면 그 과목 일정만 보여요. 여러 과목을 함께 켤 수 있어요. 정기고사는 시험 시간표에 그 과목이 있으면 나오고, 그 과목 시험이 있는 날이 과목 색 점과 함께 적혀요.</li>
+        <li>수행평가 기간 일정은 날마다 교시가 달력과 같은 숫자 동그라미로 함께 보여요.</li>
+        <li>결과는 날짜 순서예요. 누르면(또는 <kbd>Enter</kbd>로 첫 결과) 그 날짜로 이동해요.</li>
+      </ul>
+      <div class="tip"><b>알아 두기</b>검색어에 과목 이름을 적으면 <b>일정 이름이나 메모에 그 글자가 적힌 일정</b>만 나와요. 한 과목의 일정을 모두 보려면 과목 버튼을 눌러요.</div>
+    </section>
+
+    <!-- 10 -->
+    <section aria-labelledby="subjects">
+      <h2 id="subjects">10. 과목 관리</h2>
+      <ul>
+        <li><b>추가</b>: 범례의 <span class="btn">+ 과목 추가</span> → 이름과 색 고르기. 같은 이름은 두 번 만들 수 없어요.</li>
+        <li><b>수정</b>: 과목 옆 <span class="btn">수정</span>으로 이름·색을 바꿔요. 이름을 바꾸면 그 과목의 일정과 시간표도 함께 바뀌어요.</li>
+        <li><b>삭제</b>: 수정 창의 <span class="btn">과목 삭제</span>. 그 과목 일정은 지워지지 않고 회색으로 남고, 시간표의 그 과목 칸은 비워져요.</li>
+        <li><b>순서</b>: ⋮⋮ 손잡이를 끌어서 바꿔요. 검색 창과 시간표 선택 목록도 이 순서를 따라요.</li>
+      </ul>
+    </section>
+
+    <!-- 11 -->
+    <section aria-labelledby="timetable">
+      <h2 id="timetable">11. 시간표</h2>
+      <ol class="steps">
+        <li>시간표의 <span class="btn">수정</span>(처음엔 <span class="btn">시간표 등록</span>)을 눌러요.</li>
+        <li>칸을 누르면 작은 목록이 떠요. 과목을 고르면 바로 저장돼요.
+          <ul>
+            <li><b>직접 추가</b>: 창체, 동아리처럼 과목이 아닌 이름을 적어요. 회색으로 보이고, 어느 칸에도 쓰지 않으면 목록에서 저절로 사라져요.</li>
+            <li><b>비우기</b>: 칸을 비워요.</li>
+          </ul>
+        </li>
+        <li>다 채웠으면 <span class="btn">완료</span>를 눌러요.</li>
+      </ol>
+      <p>월·수·금은 7교시, 화·목은 6교시까지예요. 수정 모드에서만 <span class="btn">전체 비우기</span>가 보여요.</p>
+      <p class="muted">시간표를 바꾸면 수행평가 기간 일정의 교시 숫자도 새 시간표에 맞게 바뀌어요.</p>
+    </section>
+
+    <!-- 12 -->
+    <section aria-labelledby="keys">
+      <h2 id="keys">12. 키보드 단축키</h2>
+      <p class="muted">컴퓨터에서만 쓸 수 있어요. 글자를 입력하는 칸에서는 동작하지 않아요. 달력에서 <kbd>?</kbd>를 누르면 이 표를 다시 볼 수 있어요.</p>
+      <table>
+        <tr><th>키</th><th>하는 일</th></tr>
+        <tr><td><kbd>N</kbd></td><td>새 일정 추가 (하루 일정 창에서는 그 날짜, 아니면 오늘)</td></tr>
+        <tr><td><kbd>←</kbd> <kbd>→</kbd></td><td>이전 달 / 다음 달 (하루 일정 창에서는 전날 / 다음날)</td></tr>
+        <tr><td><kbd>Shift</kbd> + <kbd>←</kbd> <kbd>→</kbd></td><td>작년 / 내년 같은 달</td></tr>
+        <tr><td><kbd>T</kbd></td><td>오늘로 이동</td></tr>
+        <tr><td><kbd>F</kbd></td><td>검색</td></tr>
+        <tr><td><kbd>D</kbd></td><td>라이트 / 다크 모드</td></tr>
+        <tr><td><kbd>Ctrl</kbd> + <kbd>V</kbd></td><td>복사한 일정 붙여넣기 (하루 일정 창에서)</td></tr>
+        <tr><td><kbd>?</kbd></td><td>단축키 안내 창</td></tr>
+        <tr><td><kbd>Esc</kbd></td><td>열린 창 닫기</td></tr>
+      </table>
+    </section>
+
+    <!-- 13 -->
+    <section aria-labelledby="backup">
+      <h2 id="backup">13. 백업과 다른 기기로 옮기기</h2>
+      <p>일정은 <b>지금 쓰는 브라우저 안에만</b> 저장돼요. 다른 기기에서 같은 일정을 보려면 직접 옮겨야 해요. 백업 칸에는 두 가지 방법이 있어요.</p>
+      <table>
+        <tr><th></th><th>코드 (추천)</th><th>파일</th></tr>
+        <tr><td>저장</td><td><span class="btn">복사</span> → 긴 글자 한 줄이 복사돼요</td><td><span class="btn">내보내기</span> → <b>달력 백업(날짜).json</b> 파일이 내려받아져요</td></tr>
+        <tr><td>불러오기</td><td><span class="btn">붙여넣기</span> → 코드를 붙여 넣고 <span class="btn">가져오기</span></td><td><span class="btn">가져오기</span> → 파일 고르기</td></tr>
+        <tr><td>좋은 점</td><td>메신저나 메모 앱으로 바로 보낼 수 있어요</td><td>컴퓨터에 오래 보관하기 좋아요</td></tr>
+      </table>
+
+      <h3>기기 A에서 기기 B로 옮기는 순서</h3>
+      <ol class="steps">
+        <li>기기 A에서 <b>코드</b>의 <span class="btn">복사</span>를 눌러요. "백업 코드를 복사했어요"가 뜨면 성공이에요.</li>
+        <li>카카오톡 '나와의 채팅'이나 메모 앱에 붙여 넣어서 기기 B로 보내요.</li>
+        <li>기기 B에서 그 코드를 복사하고, 달력의 <b>코드</b> → <span class="btn">붙여넣기</span>에 붙여 넣은 뒤 <span class="btn">가져오기</span>를 눌러요.</li>
+        <li>확인 창에서 <b>코드를 만든 시각</b>을 확인하고 확인을 눌러요.</li>
+      </ol>
+
+      <div class="warn"><b>주의</b>가져오기는 합치기가 아니라 <b>덮어쓰기</b>예요. 기기 B에 있던 일정·과목·시간표가 모두 코드 내용으로 바뀌어요. 그래서 <b>가장 최근에 고친 기기의 코드</b>를 붙여 넣어야 해요. 기기 B에서 고친 내용이 있는데 기기 A의 예전 코드를 붙이면, 기기 B에서 고친 내용이 사라져요.</div>
+      <div class="tip"><b>알아 두기</b>
+        <ul>
+          <li>코드가 잘리거나 한 글자라도 바뀌면 "코드가 잘렸거나 일부가 바뀌었어요"라고 알려 주고, 데이터는 건드리지 않아요. 처음부터 끝까지 빠짐없이 다시 복사해 보세요.</li>
+          <li>브라우저가 자동 복사를 막으면 코드가 담긴 창이 떠요. 그 창의 <span class="btn">복사</span>를 누르거나 직접 골라서 복사하세요.</li>
+          <li>다른 기기에도 달력 파일(달력 폴더 전체)이 있어야 해요. 코드는 일정 데이터만 옮겨요.</li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- 14 -->
+    <section aria-labelledby="caution">
+      <h2 id="caution">14. 꼭 알아 둘 점</h2>
+      <div class="warn"><b>주의</b>브라우저의 <b>인터넷 사용 기록 삭제</b>에서 "쿠키 및 사이트 데이터"를 지우면 달력 일정도 함께 지워져요. 시크릿 창에서 쓴 일정은 창을 닫으면 사라져요. 가끔 <b>코드 복사</b>나 <b>파일 내보내기</b>로 백업해 두세요.</div>
+      <ul>
+        <li>크롬에서 쓴 일정은 엣지 같은 다른 브라우저에서 보이지 않아요. 브라우저마다 따로 저장돼요.</li>
+        <li>달력 폴더를 다른 곳으로 옮기면 바탕화면 바로가기를 다시 만들어야 할 수 있어요.</li>
+        <li>공휴일은 올해 앞뒤 2년까지 보여요. 2028년 공휴일과 선거일, 임시공휴일은 미리 계산해 둔 값이라 실제와 다를 수 있어요.</li>
+      </ul>
+      <a class="top-link" href="#top">↑ 목차로</a>
+    </section>
+  </main>
+
+  <script>
+    // 달력에서 고른 라이트/다크 모드를 이 설명서에도 똑같이 적용해요. (못 읽으면 시스템 설정을 따라요)
+    try {
+      const theme = localStorage.getItem('studentCalendar.theme');
+      if (theme === 'light' || theme === 'dark') document.documentElement.dataset.theme = theme;
+    } catch (e) {
+      // 저장소를 읽을 수 없는 환경이면 그냥 넘어가요.
+    }
+  </script>
+</body>
+</html>
