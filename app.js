@@ -3004,45 +3004,43 @@ function applyBackup(result, sourceLabel, sourceWord) {
 // ---------------------------------------------------------
 // 8-1-1. 백업 코드: 백업 내용을 글자 한 줄로 복사 / 붙여넣기 (기기 사이를 오갈 때)
 //    코드 모양: '달력백업:' + 방식 글자 1개 + 내용
-//      z = 백업 내용(JSON)을 압축(deflate)한 뒤 base64 글자로 바꾼 것 (보통 이쪽)
-//          deflate에는 검사 숫자(checksum)가 들어 있어서 글자가 하나만 바뀌어도 풀 때 알아채요.
-//      j = 압축하지 않고 base64로만 바꾼 것 (압축을 못 하는 오래된 브라우저용)
-//    풀어 낸 내용은 백업 파일과 똑같아서 parseBackup으로 똑같이 검사하고 덮어써요.
+//      k = 꼭 필요한 것만 골라 한글·한자로 아주 짧게 줄인 것 (줄이고 푸는 일은 backup-code.js가 해요)
+//      z, j = 예전 방식 (z는 압축한 것, j는 압축하지 않은 것). 새로 만들지는 않고, 전에 복사해 둔 코드를 읽을 때만 써요.
+//    풀어 낸 내용은 백업 파일과 같은 모양이라 parseBackup으로 똑같이 검사하고 덮어써요.
 // ---------------------------------------------------------
 const BACKUP_CODE_PREFIX = '달력백업:';
 const INFO_TOAST_MS = 2500; // 안내 알림을 보여 주는 시간
 // 코드가 잘렸거나 바뀌었을 때의 안내 (여러 곳에서 같은 말을 써요)
 const BROKEN_CODE_MESSAGE = '코드가 잘렸거나 일부가 바뀌었어요. 처음부터 끝까지 빠짐없이 복사했는지 확인해 주세요.';
 
-// 글자 ↔ 바이트 바꾸기 (base64는 영어·숫자·+/= 로만 된 글자라 어디에 붙여 넣어도 안전해요)
-function bytesToBase64(bytes) {
-  let binary = '';
-  // 한꺼번에 바꾸면 너무 길어서 오류가 날 수 있어 조금씩 나눠 바꿔요.
-  for (let i = 0; i < bytes.length; i += 0x8000) {
-    binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
-  }
-  return btoa(binary);
+// 지금 데이터를 백업 코드로. 만든 코드를 바로 다시 풀어 보고, 그대로 돌아오지 않으면 오류를 던져요.
+function createBackupCode() {
+  // 예전에 저장한 일정도 같은 모양이 되도록, 가져올 때와 똑같이 다듬은 뒤에 줄여요.
+  const data = getBackupData();
+  const { imported, importedSubjects, importedTimetable } = parseBackup(JSON.stringify(data));
+  const code = packBackup({
+    exportedAt: data.exportedAt,
+    subjects: importedSubjects,
+    timetable: importedTimetable,
+    events: imported,
+  });
+  const restored = unpackBackup(code);
+  if (!restored || packBackup(restored) !== code) throw new Error('백업 코드 확인 실패');
+  return `${BACKUP_CODE_PREFIX}k${code}`;
 }
 
+// 예전 코드(z, j) 읽기: base64 글자 → 바이트
 function base64ToBytes(text) {
   const binary = atob(text); // base64가 아니면 오류
   return Uint8Array.from(binary, (ch) => ch.charCodeAt(0));
 }
 
-// 압축하기 / 풀기 (브라우저에 들어 있는 CompressionStream·DecompressionStream 사용)
+// 예전 코드(z)의 압축 풀기 (브라우저에 들어 있는 DecompressionStream 사용)
 async function pipeBytes(bytes, stream) {
   const piped = new Blob([bytes]).stream().pipeThrough(stream);
   return new Uint8Array(await new Response(piped).arrayBuffer());
 }
 
-// 지금 데이터를 백업 코드로
-async function createBackupCode() {
-  const bytes = new TextEncoder().encode(JSON.stringify(getBackupData()));
-  if (typeof CompressionStream === 'function') {
-    return `${BACKUP_CODE_PREFIX}z${bytesToBase64(await pipeBytes(bytes, new CompressionStream('deflate')))}`;
-  }
-  return `${BACKUP_CODE_PREFIX}j${bytesToBase64(bytes)}`;
-}
 
 // 붙여 넣은 글자에서 백업 내용(JSON 글자)을 꺼내요. 잘못된 코드면 오류를 던져요.
 async function readBackupCode(input) {
@@ -3050,13 +3048,18 @@ async function readBackupCode(input) {
   // 백업 파일 내용을 그대로 붙여 넣었으면 그대로 써요.
   if (text.startsWith('{') || text.startsWith('[')) return text;
   // 메신저가 긴 글자를 여러 줄로 나누거나 띄어쓰기를 넣어도 읽히게 빈칸은 모두 빼요.
-  text = text.replace(/\s+/g, '');
+  text = text.normalize('NFC').replace(/[\s\u200b\u2060]+/g, ''); // (눈에 안 보이는 빈칸과, 첫소리·가운뎃소리로 풀린 한글도 바로잡아요)
   if (!text) throw new Error('코드를 붙여 넣어 주세요.');
   if (!text.startsWith(BACKUP_CODE_PREFIX)) {
     throw new Error(`달력 백업 코드가 아니에요. '${BACKUP_CODE_PREFIX}'로 시작하는 코드를 붙여 넣어 주세요.`);
   }
   const kind = text[BACKUP_CODE_PREFIX.length];
   const body = text.slice(BACKUP_CODE_PREFIX.length + 1);
+  if (kind === 'k') {
+    const data = unpackBackup(body);
+    if (!data) throw new Error(BROKEN_CODE_MESSAGE);
+    return JSON.stringify({ app: BACKUP_APP_NAME, version: BACKUP_VERSION, ...data });
+  }
   if (kind !== 'z' && kind !== 'j') throw new Error(BROKEN_CODE_MESSAGE);
 
   let bytes;
@@ -3086,7 +3089,7 @@ async function readBackupCode(input) {
 async function copyBackupCode() {
   let code;
   try {
-    code = await createBackupCode();
+    code = createBackupCode();
   } catch (e) {
     alert('백업 코드를 만들지 못했어요. 파일 내보내기를 이용해 주세요.');
     return;
